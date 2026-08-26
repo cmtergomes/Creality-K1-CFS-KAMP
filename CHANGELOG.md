@@ -12,6 +12,8 @@
 
 ### Changed from the supplied installer candidate
 
+- Moved the final `M109` wait after `_SMART_PARK` for CFS with Adaptive Purge Line, keeping any temperature-change ooze in the purge region while preserving the Classic Creality purge sequence.
+- Updated the installer checksums and added explicit recognition and safe replacement of both previously published Adaptive and Classic variants.
 - Updated source-file discovery and usage text to use the repository filename `Start_Print_CFS_KAMP.cfg`, while retaining support for an explicit path.
 - Made `PRINT_PREPARED` replacement abort unless exactly one matching macro exists, preventing an ambiguous edit when duplicate definitions are present.
 - Updated `check` to identify both approved purge variants by checksum while remaining read-only.

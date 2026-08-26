@@ -48,6 +48,8 @@ The adapted file supplied with this guide takes a different approach:
 4. It runs the adaptive purge only after filament loading.
 5. It prevents the print from starting if the toolhead sensor already detects filament, avoiding a second filament being pushed against a trapped fragment.
 
+It also handles the temperature handoff after CFS loading. The CFS may finish loading at a different nozzle temperature from the slicer's final target. Waiting for the final target while the toolhead is still at the back can produce a strand of oozed material that is then dragged toward the model. With Adaptive Purge Line enabled, `_SMART_PARK` now moves to the purge region immediately after loading; `M109` waits for any required heating or cooling there, `M190` confirms the bed temperature, and `_LINE_PURGE` follows. The Classic Creality Purge Line keeps its previous order and does not use `_SMART_PARK`.
+
 ## References
 
 - [Official KAMP documentation for Guilouz Helper Script](https://guilouz.github.io/Creality-Helper-Script-Wiki/helper-script/klipper-adaptive-meshing-and-purging/)
@@ -225,9 +227,12 @@ The expected sequence is:
 5. Meshing limited to the area occupied by the model.
 6. Saving/loading the `adaptive` mesh profile.
 7. Filament loading through the CFS.
-8. The message `Starting Adaptive Purge Line...`.
-9. A purge line near the model.
-10. Printing begins.
+8. `_SMART_PARK` moves the toolhead to the adaptive purge region.
+9. `M109` waits there for the slicer's final nozzle temperature, whether heating or cooling is required.
+10. `M190` confirms the requested bed temperature.
+11. The message `Starting Adaptive Purge Line...`.
+12. A purge line near the model.
+13. Printing begins.
 
 At the end, confirm that the CFS cuts and unloads the filament normally.
 
@@ -281,6 +286,16 @@ To restore the complete pre-KAMP behavior, use the Helper Script **[Remove]** me
 
 ## Updates and maintenance
 
+- To update an existing installation, run:
+
+  ```sh
+  cd /usr/data/Creality-K1-CFS-KAMP
+  git pull --ff-only
+  sh install.sh check
+  sh install.sh install
+  ```
+
+  Known older Adaptive and Classic checksums are reported as legacy versions with an update available. Keep the printer idle, select the desired persistent purge mode again, review the summary, and confirm. Existing persistent backups are preserved.
 - Keep a copy of `Start_Print_CFS_KAMP.cfg` outside the printer. Use `Start_Print.cfg` as the destination filename whenever it must be uploaded manually.
 - Reinstalling KAMP may recreate the original symbolic link, requiring the adapted file to be applied again.
 - After updating the printer firmware, Helper Script, or CFS components, repeat a supervised test with a small cube.

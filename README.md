@@ -113,6 +113,19 @@ Press Enter or enter `1` for the recommended adaptive purge. Enter `2` for the c
 
 Read the summary shown by the installer. Confirm with `y` only after you have reviewed it and are ready to continue.
 
+#### Updating an existing installation
+
+Users with an earlier published Adaptive or Classic configuration can update safely in place:
+
+```sh
+cd /usr/data/Creality-K1-CFS-KAMP
+git pull --ff-only
+sh install.sh check
+sh install.sh install
+```
+
+`check` identifies a known older checksum as a legacy version and reports that an update is available. Run `install` while the printer is idle, select the purge mode that should remain persistent, review the summary, and confirm. Existing persistent backups are retained rather than overwritten.
+
 ### 8. Wait for Klipper to return to Ready
 
 Wait until Mainsail or Fluidd shows Klipper as **Ready**. Do not continue if Klipper reports a configuration error. Review the console message and use the rollback procedure in step 11 if necessary.
@@ -143,7 +156,8 @@ Use a small, single-color cube sent from Creality Print with **Print Calibration
 Creality preparation and nozzle cleaning
 → KAMP adaptive mesh
 → CFS filament loading
-→ selected purge line (KAMP adaptive or Creality classic)
+→ for Adaptive: move to the purge region, wait for final nozzle and bed temperatures, then purge
+→ for Classic: keep the existing Creality purge sequence
 → printing
 → CFS cutting and unloading
 ```
@@ -199,6 +213,14 @@ sh install.sh install /path/to/Start_Print_CFS_KAMP.cfg
 ```
 
 The repository base file is immutable and always uses Adaptive Purge Line. The installer verifies its SHA-256 before doing anything with it. Adaptive mode installs an exact copy; Classic mode generates and verifies a temporary variant that changes only the `ADAPTIVE_PURGE_LINE` section. The selected variant becomes the persistent configuration on the printer.
+
+### CFS temperature handoff before adaptive purge
+
+The CFS may load material at a temperature different from the slicer's final printing temperature. For example, ABS may finish loading near `260 °C` while the print requests `270 °C`. Waiting at the back of the printer for that final temperature can let material ooze before the toolhead moves, creating a strand that may be dragged across the bed.
+
+With CFS and Adaptive Purge Line enabled, the integration now completes `BOX_START_PRINT_EXTRUDE_MATERIAL`, moves immediately with `_SMART_PARK`, and only then runs `M109` at the purge position. `M109` waits there whether the nozzle must heat or cool. After `M190` confirms the bed temperature, `_LINE_PURGE` starts immediately, so any ooze remains in the purge region.
+
+Classic Creality Purge Line is unchanged: CFS loading is still followed by the existing `M109` wait, and `CX_PRINT_DRAW_ONE_LINE` still receives `NEED_RETRACTION=12`. `_SMART_PARK` is not added to the Classic path.
 
 ### Verify object labels in exported G-code
 

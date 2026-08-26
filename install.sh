@@ -15,8 +15,10 @@ HELPER_START_CFG="/usr/data/helper-script/files/kamp/Start_Print.cfg"
 MACRO_CFG="/usr/data/printer_data/config/gcode_macro.cfg"
 PRINTER_CFG="/usr/data/printer_data/config/printer.cfg"
 BACKUP_DIR="/usr/data/printer_data/config/K1-CFS-KAMP-backup"
-EXPECTED_ADAPTIVE_SHA256="650fac64554f8d4e05c1b58ee81991b74d8b0d9fc6dc29676adf36d3bbf83572"
-EXPECTED_CLASSIC_SHA256="d385ca559dd49d6a503ca0585bae367eaff90a95153d0a89e7b337ad8115317e"
+EXPECTED_ADAPTIVE_SHA256="ea1648384a08fc06c9949e5ab2da9c6798ca40b87baaf24cf24d5c5c2c29d983"
+EXPECTED_CLASSIC_SHA256="f8c1fd97a6e3af198e7066f418d15a2d37f7e4f01c4e4c3b66dc0009812e9da0"
+LEGACY_ADAPTIVE_SHA256="650fac64554f8d4e05c1b58ee81991b74d8b0d9fc6dc29676adf36d3bbf83572"
+LEGACY_CLASSIC_SHA256="d385ca559dd49d6a503ca0585bae367eaff90a95153d0a89e7b337ad8115317e"
 
 say() {
   printf '%s\n' "$*"
@@ -214,6 +216,35 @@ verify_classic_variant() {
   say "Classic Start_Print variant checksum: OK"
 }
 
+installed_start_cfg_variant() {
+  if [ -L "$START_CFG" ]; then
+    printf '%s\n' "helper-link"
+  elif [ ! -f "$START_CFG" ]; then
+    printf '%s\n' "missing"
+  else
+    installed_sha256="$(file_sha256 "$START_CFG")"
+    case "$installed_sha256" in
+      "$EXPECTED_ADAPTIVE_SHA256") printf '%s\n' "adaptive" ;;
+      "$EXPECTED_CLASSIC_SHA256") printf '%s\n' "classic" ;;
+      "$LEGACY_ADAPTIVE_SHA256") printf '%s\n' "legacy-adaptive" ;;
+      "$LEGACY_CLASSIC_SHA256") printf '%s\n' "legacy-classic" ;;
+      *) printf '%s\n' "unknown" ;;
+    esac
+  fi
+}
+
+report_available_update() {
+  installed_variant="$1"
+  case "$installed_variant" in
+    legacy-adaptive)
+      say "Installed Start_Print.cfg: legacy Adaptive Purge Line version detected; this installation will update it."
+      ;;
+    legacy-classic)
+      say "Installed Start_Print.cfg: legacy Classic Creality Purge Line version detected; this installation will update it."
+      ;;
+  esac
+}
+
 confirm_install() {
   purge_mode_label="$1"
   say ""
@@ -334,6 +365,10 @@ check_installation() {
       say "Start_Print.cfg: adapted CFS/KAMP version — Adaptive Purge Line (checksum OK)"
     elif [ "$checksum" = "$EXPECTED_CLASSIC_SHA256" ]; then
       say "Start_Print.cfg: adapted CFS/KAMP version — Classic Creality Purge Line (checksum OK)"
+    elif [ "$checksum" = "$LEGACY_ADAPTIVE_SHA256" ]; then
+      say "Start_Print.cfg: legacy CFS/KAMP version — Adaptive Purge Line (update available)"
+    elif [ "$checksum" = "$LEGACY_CLASSIC_SHA256" ]; then
+      say "Start_Print.cfg: legacy CFS/KAMP version — Classic Creality Purge Line (update available)"
     else
       say "Start_Print.cfg: regular file, but checksum does not match a tested version"
     fi
@@ -361,6 +396,8 @@ install() {
   require_idle
   source_file="$(find_source_file "${1:-}")"
   verify_source "$source_file"
+  current_variant="$(installed_start_cfg_variant)"
+  report_available_update "$current_variant"
   select_purge_mode
 
   generated_file=""

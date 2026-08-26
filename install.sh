@@ -15,7 +15,8 @@ HELPER_START_CFG="/usr/data/helper-script/files/kamp/Start_Print.cfg"
 MACRO_CFG="/usr/data/printer_data/config/gcode_macro.cfg"
 PRINTER_CFG="/usr/data/printer_data/config/printer.cfg"
 BACKUP_DIR="/usr/data/printer_data/config/K1-CFS-KAMP-backup"
-EXPECTED_SHA256="650fac64554f8d4e05c1b58ee81991b74d8b0d9fc6dc29676adf36d3bbf83572"
+EXPECTED_ADAPTIVE_SHA256="650fac64554f8d4e05c1b58ee81991b74d8b0d9fc6dc29676adf36d3bbf83572"
+EXPECTED_CLASSIC_SHA256="d385ca559dd49d6a503ca0585bae367eaff90a95153d0a89e7b337ad8115317e"
 
 say() {
   printf '%s\n' "$*"
@@ -111,19 +112,115 @@ PY
 verify_source() {
   source_file="$1"
   actual_sha256="$(file_sha256 "$source_file")"
-  [ "$actual_sha256" = "$EXPECTED_SHA256" ] || {
-    say "Expected SHA-256: $EXPECTED_SHA256" >&2
+  [ "$actual_sha256" = "$EXPECTED_ADAPTIVE_SHA256" ] || {
+    say "Expected SHA-256: $EXPECTED_ADAPTIVE_SHA256" >&2
     say "Actual SHA-256:   $actual_sha256" >&2
     fail "The adapted Start_Print file does not match the tested version."
   }
   say "Adapted Start_Print checksum: OK"
 }
 
+select_purge_mode() {
+  say ""
+  say "Select the purge line mode:"
+  say ""
+  say "  1) Adaptive Purge Line (recommended and tested)"
+  say "  2) Classic Creality Purge Line"
+  say ""
+
+  while :; do
+    printf 'Choice [1]: '
+    if ! IFS= read -r answer; then
+      fail "Could not read the purge line selection."
+    fi
+
+    case "$answer" in
+      ""|1)
+        PURGE_MODE="adaptive"
+        PURGE_MODE_LABEL="Adaptive Purge Line (recommended and tested)"
+        return
+        ;;
+      2)
+        PURGE_MODE="classic"
+        PURGE_MODE_LABEL="Classic Creality Purge Line"
+        return
+        ;;
+      *)
+        say "Invalid choice: select 1 for Adaptive Purge Line or 2 for Classic Creality Purge Line."
+        ;;
+    esac
+  done
+}
+
+create_classic_variant() {
+  source_file="$1"
+
+  python3 - "$source_file" <<'PY'
+import os
+import sys
+import tempfile
+
+source_path = sys.argv[1]
+with open(source_path, "rb") as stream:
+    data = stream.read()
+
+header = b"[output_pin ADAPTIVE_PURGE_LINE]"
+old_block = (
+    b"[output_pin ADAPTIVE_PURGE_LINE]\n"
+    b"pin: virtual_pin:ADAPTIVE_PURGE_LINE_pin\n"
+    b"# Adaptive purge was validated after CFS loading on this printer.\n"
+    b"value: 1\n"
+)
+new_block = (
+    b"[output_pin ADAPTIVE_PURGE_LINE]\n"
+    b"pin: virtual_pin:ADAPTIVE_PURGE_LINE_pin\n"
+    b"# Classic purge was selected during installation.\n"
+    b"value: 0\n"
+)
+
+if data.count(header) != 1:
+    raise SystemExit(
+        "ERROR: [output_pin ADAPTIVE_PURGE_LINE] was not found exactly once."
+    )
+if data.count(old_block) != 1:
+    raise SystemExit(
+        "ERROR: the adaptive purge section did not match the tested source exactly once."
+    )
+
+updated = data.replace(old_block, new_block, 1)
+descriptor, output_path = tempfile.mkstemp(prefix="Start_Print_CFS_KAMP.classic.")
+try:
+    with os.fdopen(descriptor, "wb") as stream:
+        stream.write(updated)
+except BaseException:
+    try:
+        os.unlink(output_path)
+    except OSError:
+        pass
+    raise
+
+print(output_path)
+PY
+}
+
+verify_classic_variant() {
+  variant_file="$1"
+  actual_sha256="$(file_sha256 "$variant_file")"
+  [ "$actual_sha256" = "$EXPECTED_CLASSIC_SHA256" ] || {
+    say "Expected classic SHA-256: $EXPECTED_CLASSIC_SHA256" >&2
+    say "Actual classic SHA-256:   $actual_sha256" >&2
+    fail "The generated Classic Creality Purge Line variant is not the tested version."
+  }
+  say "Classic Start_Print variant checksum: OK"
+}
+
 confirm_install() {
+  purge_mode_label="$1"
   say ""
   say "This will:"
   say "  - back up the current KAMP Start_Print and gcode_macro.cfg;"
   say "  - install the tested CFS/KAMP Start_Print.cfg;"
+  say "  - set the persistent purge mode to: $purge_mode_label;"
   say "  - restore the stock PRINT_PREPARED macro;"
   say "  - restart Klipper through Moonraker."
   printf 'Continue? [y/N]: '
@@ -233,10 +330,12 @@ check_installation() {
     say "Start_Print.cfg: symbolic link (original Helper Script configuration)"
   elif [ -f "$START_CFG" ]; then
     checksum="$(file_sha256 "$START_CFG")"
-    if [ "$checksum" = "$EXPECTED_SHA256" ]; then
-      say "Start_Print.cfg: adapted CFS/KAMP version (checksum OK)"
+    if [ "$checksum" = "$EXPECTED_ADAPTIVE_SHA256" ]; then
+      say "Start_Print.cfg: adapted CFS/KAMP version — Adaptive Purge Line (checksum OK)"
+    elif [ "$checksum" = "$EXPECTED_CLASSIC_SHA256" ]; then
+      say "Start_Print.cfg: adapted CFS/KAMP version — Classic Creality Purge Line (checksum OK)"
     else
-      say "Start_Print.cfg: regular file, but checksum does not match the tested version"
+      say "Start_Print.cfg: regular file, but checksum does not match a tested version"
     fi
   else
     say "Start_Print.cfg: MISSING"
@@ -262,9 +361,20 @@ install() {
   require_idle
   source_file="$(find_source_file "${1:-}")"
   verify_source "$source_file"
-  confirm_install
+  select_purge_mode
+
+  generated_file=""
+  install_file="$source_file"
+  if [ "$PURGE_MODE" = "classic" ]; then
+    generated_file="$(create_classic_variant "$source_file")"
+    trap 'rm -f "$generated_file"' 0 HUP INT TERM
+    verify_classic_variant "$generated_file"
+    install_file="$generated_file"
+  fi
+
+  confirm_install "$PURGE_MODE_LABEL"
   create_backups
-  install_start_cfg "$source_file"
+  install_start_cfg "$install_file"
   restore_print_prepared
   check_installation
   restart_klipper

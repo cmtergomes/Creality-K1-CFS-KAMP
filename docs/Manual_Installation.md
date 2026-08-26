@@ -63,7 +63,9 @@ The adapted configuration is included in this repository as:
 Start_Print_CFS_KAMP.cfg
 ```
 
-For automated installation, use the repository's `install.sh` by following the README workflow. It checks the configuration checksum, creates persistent backups, applies the adaptation, and provides a rollback command. KAMP must still be installed first through the official Guilouz Helper Script menu; `install.sh` does not install KAMP itself.
+For automated installation, use the repository's `install.sh` by following the README workflow. It checks the configuration checksum, asks whether Adaptive or Classic purge should be persistent, creates persistent backups, applies the selected variant, and provides a rollback command. Adaptive is the default, recommended, and tested choice. KAMP must still be installed first through the official Guilouz Helper Script menu; `install.sh` does not install KAMP itself.
+
+The repository's immutable base file always uses Adaptive Purge Line. For Adaptive mode, the installer copies it exactly. For Classic mode, the installer generates a temporary variant after validating the base checksum, changes only the purge setting and its comment, verifies the variant checksum, and installs that copy. The selected mode remains active after Klipper or printer restarts.
 
 For manual installation, the destination filename on the printer must be exactly:
 
@@ -177,13 +179,15 @@ Select:
 ADAPTIVE BED MESH
 ```
 
-The supplied file enables adaptive purging by default. It can also be changed temporarily with:
+The base file used by this manual procedure enables Adaptive Purge Line persistently. No additional console selection is required. The automated installer instead persists the purge mode selected during its installation prompt.
+
+In either installation workflow, the purge mode can be changed temporarily for the current Klipper session with:
 
 ```gcode
 KAMP_PURGE_LINE_SETTINGS
 ```
 
-Select **ADAPTIVE PURGE LINE** when prompted.
+Select either purge line when prompted. After `FIRMWARE_RESTART`, the persistent mode stored in the installed `Start_Print.cfg` becomes active again. For this manual procedure, that persistent mode is Adaptive Purge Line; for the automated procedure, it is the mode selected in `install.sh`.
 
 ## 6. Configure Creality Print
 

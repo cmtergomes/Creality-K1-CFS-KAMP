@@ -91,11 +91,25 @@ The installer:
 
 - confirms that the printer is idle;
 - verifies the checksum of the tested configuration file;
+- asks which purge line mode should remain active after restarts;
 - creates persistent backups;
-- applies `Start_Print_CFS_KAMP.cfg`;
+- installs the adaptive base file or its verified classic-purge variant;
 - restores the original `PRINT_PREPARED` behavior;
 - restarts Klipper;
 - provides a rollback command.
+
+The prompt is:
+
+```text
+Select the purge line mode:
+
+  1) Adaptive Purge Line (recommended and tested)
+  2) Classic Creality Purge Line
+
+Choice [1]:
+```
+
+Press Enter or enter `1` for the recommended adaptive purge. Enter `2` for the classic Creality purge line. The selected mode is written into the installed configuration and remains active after `FIRMWARE_RESTART` and printer restarts.
 
 Read the summary shown by the installer. Confirm with `y` only after you have reviewed it and are ready to continue.
 
@@ -103,7 +117,7 @@ Read the summary shown by the installer. Confirm with `y` only after you have re
 
 Wait until Mainsail or Fluidd shows Klipper as **Ready**. Do not continue if Klipper reports a configuration error. Review the console message and use the rollback procedure in step 11 if necessary.
 
-### 9. Select adaptive mesh and adaptive purge
+### 9. Select adaptive mesh
 
 In the Mainsail console, run:
 
@@ -113,13 +127,13 @@ KAMP_BED_MESH_SETTINGS
 
 Select **ADAPTIVE BED MESH**.
 
-Then run:
+The purge mode was already selected during installation, so there is no required purge selection here. To switch purge modes temporarily during the current Klipper session, run:
 
 ```gcode
 KAMP_PURGE_LINE_SETTINGS
 ```
 
-Select **ADAPTIVE PURGE LINE**.
+Choose either purge line in the prompt. After `FIRMWARE_RESTART`, the persistent mode selected by `install.sh` becomes active again.
 
 ### 10. Run the first supervised test
 
@@ -129,7 +143,7 @@ Use a small, single-color cube sent from Creality Print with **Print Calibration
 Creality preparation and nozzle cleaning
 → KAMP adaptive mesh
 → CFS filament loading
-→ KAMP adaptive purge
+→ selected purge line (KAMP adaptive or Creality classic)
 → printing
 → CFS cutting and unloading
 ```
@@ -183,6 +197,8 @@ The installer automatically looks for `Start_Print_CFS_KAMP.cfg` in the current 
 ```sh
 sh install.sh install /path/to/Start_Print_CFS_KAMP.cfg
 ```
+
+The repository base file is immutable and always uses Adaptive Purge Line. The installer verifies its SHA-256 before doing anything with it. Adaptive mode installs an exact copy; Classic mode generates and verifies a temporary variant that changes only the `ADAPTIVE_PURGE_LINE` section. The selected variant becomes the persistent configuration on the printer.
 
 ### Verify object labels in exported G-code
 

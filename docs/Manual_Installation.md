@@ -4,6 +4,10 @@ Community guide for using KAMP adaptive bed meshing and adaptive purging on a Cr
 
 > **Warning:** This is neither an official Creality solution nor a configuration endorsed by the Helper Script author. Make backups, supervise the first test in person, and keep SSH access available for rollback.
 
+This document describes the **manual alternative** to `install.sh`. For the recommended beginner workflow, follow [Easy step-by-step installation](../README.md#easy-step-by-step-installation). Do not combine the automated replacement steps with the manual replacement steps below.
+
+Before using either workflow, finish the normal Helper Script setup: enable root and SSH access, install Mainsail or Fluidd and only the optional components you intend to use, complete pending updates, restart the printer, and confirm that Klipper is **Ready**.
+
 ## Configuration used for validation
 
 - Printer: Creality K1 with a 220 × 220 mm bed
@@ -59,7 +63,7 @@ The adapted configuration is included in this repository as:
 Start_Print_CFS_KAMP.cfg
 ```
 
-For automated installation, use the repository's `install.sh`. It checks the configuration checksum, creates persistent backups, applies the adaptation, and provides a rollback command. KAMP must still be installed first through the official Guilouz Helper Script menu.
+For automated installation, use the repository's `install.sh` by following the README workflow. It checks the configuration checksum, creates persistent backups, applies the adaptation, and provides a rollback command. KAMP must still be installed first through the official Guilouz Helper Script menu; `install.sh` does not install KAMP itself.
 
 For manual installation, the destination filename on the printer must be exactly:
 
@@ -82,12 +86,15 @@ In the menu:
 2. Select **Klipper Adaptive Meshing & Purging**.
 3. Confirm with `y`.
 4. When asked whether to enable the macros required for PrusaSlicer, answer `n` for this setup tested with Creality Print.
+5. Wait for the installation to finish.
+6. If the Helper Script does not restart Klipper automatically, run `FIRMWARE_RESTART` in the Mainsail console.
+7. Confirm that Klipper is **Ready**.
 
 Do not start a print yet.
 
 ## 2. Verify and preserve the original file
 
-The installer creates a symbolic link:
+The KAMP installation performed by the Helper Script creates a symbolic link:
 
 ```sh
 ls -l /usr/data/printer_data/config/Helper-Script/KAMP/Start_Print.cfg
